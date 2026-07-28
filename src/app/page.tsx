@@ -1430,15 +1430,17 @@ export default function Home() {
                           <article
                             key={shift.id}
                             onClick={canAssign ? () => handleOpenGapAssignment(shift) : undefined}
-                            className={`rounded-xl p-3 text-xs text-zinc-700 ${coverageStyles.card} ${
+                            className={`w-[calc(100%+18px)] -mx-[9px] min-w-0 overflow-hidden rounded-xl p-3 text-xs text-zinc-700 ${coverageStyles.card} ${
                               canAssign ? "cursor-pointer transition hover:brightness-95" : ""
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-semibold text-zinc-900">{shift.title}</h3>
-                              <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <h3 className="min-w-0 flex-1 break-words font-semibold text-zinc-900">
+                                {shift.title}
+                              </h3>
+                              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide ${coverageStyles.badge}`}
+                                  className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide ${coverageStyles.badge}`}
                                 >
                                   {coverageState}
                                 </span>
@@ -1449,7 +1451,7 @@ export default function Home() {
                                     void handleDeleteShift(shift);
                                   }}
                                   disabled={deletingShiftId === shift.id}
-                                  className="rounded-full border border-zinc-300 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-700 transition hover:border-zinc-950 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-400"
+                                  className="whitespace-nowrap rounded-full border border-zinc-300 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-700 transition hover:border-zinc-950 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:text-zinc-400"
                                 >
                                   {deletingShiftId === shift.id ? "Deleting..." : "Delete"}
                                 </button>
