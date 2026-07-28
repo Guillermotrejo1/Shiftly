@@ -176,11 +176,13 @@ function ModalLayer({ children }: { children: ReactNode }) {
 }
 
 export default function Home() {
+  const bootstrapCoordinatorEmail = "maya.patel@shiftly.dev";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [coordinatorStaff, setCoordinatorStaff] =
     useState<CoordinatorStaff | null>(null);
+  const [canBootstrapSeed, setCanBootstrapSeed] = useState(false);
   const [staffViewStaff, setStaffViewStaff] = useState<DirectoryStaff | null>(null);
   const [staffViewShifts, setStaffViewShifts] = useState<DirectoryShift[]>([]);
   const [isAuthLoading, setIsAuthLoading] = useState(() => !!auth);
@@ -498,6 +500,7 @@ export default function Home() {
         setSelectedStaff(null);
         setStaffViewStaff(null);
         setStaffViewShifts([]);
+        setCanBootstrapSeed(false);
         setUnitFilter("all");
         setAvailabilityFilter("all");
         setStatus("Welcome to Shiftly. Sign in to continue.");
@@ -507,6 +510,13 @@ export default function Home() {
       setStatus("Checking coordinator access...");
 
       void (async () => {
+        const hasAnyStaffQuery = query(collection(db, "staff"), limit(1));
+        const hasAnyStaffSnapshot = await getDocs(hasAnyStaffQuery);
+        const isStaffCollectionEmpty = hasAnyStaffSnapshot.empty;
+        const isBootstrapUser =
+          (user.email ?? "").toLowerCase() === bootstrapCoordinatorEmail;
+        setCanBootstrapSeed(isStaffCollectionEmpty && isBootstrapUser);
+
         let resolvedStaffViewStaff: DirectoryStaff | null = null;
         const staffQuery = query(
           collection(db, "staff"),
@@ -552,9 +562,13 @@ export default function Home() {
           setUnitFilter("all");
           setAvailabilityFilter("all");
           setStatus(
-            resolvedStaffViewStaff
-              ? `Welcome ${resolvedStaffViewStaff.firstName}. Your staff view is available below.`
-              : ""
+            isStaffCollectionEmpty
+              ? isBootstrapUser
+                ? "Staff records are empty. Use Seed Firestore to restore the app data."
+                : "Staff records are empty. Sign in as maya.patel@shiftly.dev to seed data."
+              : resolvedStaffViewStaff
+                ? `Welcome ${resolvedStaffViewStaff.firstName}. Your staff view is available below.`
+                : "No staff profile found for this account."
           );
           return;
         }
@@ -690,7 +704,7 @@ export default function Home() {
   }
 
   async function handleSeed() {
-    if (!currentUser?.email || !coordinatorStaff) {
+    if (!currentUser?.email || (!coordinatorStaff && !canBootstrapSeed)) {
       setStatus("Only a coordinator can seed Firestore.");
       return;
     }
@@ -1252,15 +1266,15 @@ export default function Home() {
             </>
           ) : null}
 
-          {coordinatorStaff ? (
+          {coordinatorStaff || canBootstrapSeed ? (
             <div className="control-rail mt-0 p-6 text-sm leading-6">
               <p>This will write:</p>
-              <p>12 mock staff records into the staff collection.</p>
+              <p>31 mock staff records into the staff collection.</p>
               <p>14 mock shifts covering one full week into the shifts collection.</p>
             </div>
           ) : null}
 
-          {coordinatorStaff ? (
+          {coordinatorStaff || canBootstrapSeed ? (
             <button
               type="button"
               onClick={handleSeed}

@@ -1,4 +1,4 @@
-import { collection, doc, writeBatch } from "firebase/firestore";
+import { collection, doc, getDocs, limit, query, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { getCoordinatorStaffByEmail } from "@/lib/coordinatorAuth";
 import type { Shift, Staff } from "@/types/scheduling";
@@ -7,163 +7,120 @@ const now = new Date().toISOString();
 
 type MockStaffSeed = Omit<Staff, "createdAt" | "updatedAt">;
 
+function createStaffSeed(
+  idNumber: number,
+  firstName: string,
+  lastName: string,
+  email: string,
+  department: string,
+  maxWeeklyHours: number,
+  role: Staff["role"] = "employee"
+): MockStaffSeed {
+  const paddedId = String(idNumber).padStart(3, "0");
+
+  return {
+    id: `staff_${paddedId}`,
+    firstName,
+    lastName,
+    email,
+    phoneNumber: `555-${String(1000 + idNumber)}`,
+    role,
+    department,
+    skills: [department, "Patient Care"],
+    isActive: true,
+    maxWeeklyHours,
+  };
+}
+
+const cnaNames = [
+  ["Ariana", "Price"],
+  ["Malik", "Turner"],
+  ["Nora", "Dawson"],
+  ["Brielle", "Santos"],
+  ["Cameron", "Mills"],
+  ["Leah", "Brooks"],
+  ["Micah", "Hale"],
+  ["Jasmine", "Cole"],
+  ["Tyler", "Grant"],
+  ["Rosa", "Diaz"],
+] as const;
+
+const medAidNames = [
+  ["Ivy", "Cruz"],
+  ["Darren", "Reed"],
+  ["Nia", "Jordan"],
+  ["Caleb", "Owens"],
+  ["Mina", "Patton"],
+  ["Sky", "Parker"],
+] as const;
+
+const lvnNames = [
+  ["Elena", "Ward"],
+  ["Tristan", "Foster"],
+  ["Monica", "Quinn"],
+  ["Harper", "Wade"],
+  ["Jonah", "Vega"],
+  ["Amira", "Bennett"],
+  ["Theo", "Mason"],
+  ["Paige", "Hayes"],
+  ["Rhett", "Mercer"],
+  ["Sonia", "Riley"],
+] as const;
+
+const rnNames = [
+  ["Maya", "Patel"],
+  ["Grace", "Shah"],
+  ["Landon", "Price"],
+  ["Naomi", "Bell"],
+  ["Victor", "Cline"],
+] as const;
+
+function toEmail(firstName: string, lastName: string) {
+  return `${firstName.toLowerCase()}.${lastName.toLowerCase()}@shiftly.dev`;
+}
+
 const mockStaffSeeds: MockStaffSeed[] = [
-  {
-    id: "staff_001",
-    firstName: "Maya",
-    lastName: "Patel",
-    email: "maya.patel@shiftly.dev",
-    phoneNumber: "555-0101",
-    role: "coordinator",
-    department: "Operations",
-    skills: ["Scheduling", "Escalations"],
-    isActive: true,
-    maxWeeklyHours: 40,
-  },
-  {
-    id: "staff_002",
-    firstName: "Jordan",
-    lastName: "Lee",
-    email: "jordan.lee@shiftly.dev",
-    phoneNumber: "555-0102",
-    role: "supervisor",
-    department: "Front Desk",
-    skills: ["Check-In", "Training"],
-    isActive: true,
-    maxWeeklyHours: 38,
-  },
-  {
-    id: "staff_003",
-    firstName: "Avery",
-    lastName: "Nguyen",
-    email: "avery.nguyen@shiftly.dev",
-    phoneNumber: "555-0103",
-    role: "employee",
-    department: "Front Desk",
-    skills: ["Check-In", "Customer Support"],
-    isActive: true,
-    maxWeeklyHours: 32,
-  },
-  {
-    id: "staff_004",
-    firstName: "Diego",
-    lastName: "Martinez",
-    email: "diego.martinez@shiftly.dev",
-    phoneNumber: "555-0104",
-    role: "employee",
-    department: "Front Desk",
-    skills: ["Check-In", "Spanish"],
-    isActive: true,
-    maxWeeklyHours: 30,
-  },
-  {
-    id: "staff_005",
-    firstName: "Chloe",
-    lastName: "Johnson",
-    email: "chloe.johnson@shiftly.dev",
-    phoneNumber: "555-0105",
-    role: "employee",
-    department: "Support",
-    skills: ["Customer Support", "Phones"],
-    isActive: true,
-    maxWeeklyHours: 25,
-  },
-  {
-    id: "staff_006",
-    firstName: "Noah",
-    lastName: "Kim",
-    email: "noah.kim@shiftly.dev",
-    phoneNumber: "555-0106",
-    role: "employee",
-    department: "Support",
-    skills: ["Phones", "Troubleshooting"],
-    isActive: true,
-    maxWeeklyHours: 36,
-  },
-  {
-    id: "staff_007",
-    firstName: "Fatima",
-    lastName: "Hassan",
-    email: "fatima.hassan@shiftly.dev",
-    phoneNumber: "555-0107",
-    role: "supervisor",
-    department: "Operations",
-    skills: ["Escalations", "Scheduling"],
-    isActive: true,
-    maxWeeklyHours: 40,
-  },
-  {
-    id: "staff_008",
-    firstName: "Ethan",
-    lastName: "Walker",
-    email: "ethan.walker@shiftly.dev",
-    phoneNumber: "555-0108",
-    role: "employee",
-    department: "Warehouse",
-    skills: ["Inventory", "Forklift"],
-    isActive: true,
-    maxWeeklyHours: 40,
-  },
-  {
-    id: "staff_009",
-    firstName: "Sofia",
-    lastName: "Garcia",
-    email: "sofia.garcia@shiftly.dev",
-    phoneNumber: "555-0109",
-    role: "employee",
-    department: "Warehouse",
-    skills: ["Inventory", "Packing"],
-    isActive: true,
-    maxWeeklyHours: 34,
-  },
-  {
-    id: "staff_010",
-    firstName: "Liam",
-    lastName: "Brown",
-    email: "liam.brown@shiftly.dev",
-    phoneNumber: "555-0110",
-    role: "employee",
-    department: "Dispatch",
-    skills: ["Routing", "Phones"],
-    isActive: true,
-    maxWeeklyHours: 28,
-  },
-  {
-    id: "staff_011",
-    firstName: "Emma",
-    lastName: "Davis",
-    email: "emma.davis@shiftly.dev",
-    phoneNumber: "555-0111",
-    role: "employee",
-    department: "Dispatch",
-    skills: ["Routing", "Data Entry"],
-    isActive: true,
-    maxWeeklyHours: 30,
-  },
-  {
-    id: "staff_012",
-    firstName: "Owen",
-    lastName: "Clark",
-    email: "owen.clark@shiftly.dev",
-    phoneNumber: "555-0112",
-    role: "employee",
-    department: "Operations",
-    skills: ["Closing", "Safety"],
-    isActive: true,
-    maxWeeklyHours: 20,
-  },
-  {
-    id: "staff_012",
-    firstName: "Spider",
-    lastName: "man",
-    email: "spider2@gmail.com",
-    phoneNumber: "555-0112",
-    role: "employee",
-    department: "Operations",
-    skills: ["Closing", "Safety"],
-    isActive: true,
-    maxWeeklyHours: 20,
-  },
+  ...rnNames.map(([firstName, lastName], index) =>
+    createStaffSeed(
+      index + 1,
+      firstName,
+      lastName,
+      index === 0 ? "maya.patel@shiftly.dev" : toEmail(firstName, lastName),
+      "RN (Registered Nurse)",
+      40,
+      index === 0 ? "coordinator" : "employee"
+    )
+  ),
+  ...cnaNames.map(([firstName, lastName], index) =>
+    createStaffSeed(
+      index + 6,
+      firstName,
+      lastName,
+      toEmail(firstName, lastName),
+      "CNA (Certified Nursing Assistant)",
+      36
+    )
+  ),
+  ...medAidNames.map(([firstName, lastName], index) =>
+    createStaffSeed(
+      index + 16,
+      firstName,
+      lastName,
+      toEmail(firstName, lastName),
+      "Med-Aid",
+      34
+    )
+  ),
+  ...lvnNames.map(([firstName, lastName], index) =>
+    createStaffSeed(
+      index + 22,
+      firstName,
+      lastName,
+      toEmail(firstName, lastName),
+      "LVN (Licensed Vocational Nurse)",
+      40
+    )
+  ),
 ];
 
 function getStartOfWeek(baseDate = new Date()) {
@@ -194,24 +151,24 @@ function buildMockStaff(): Staff[] {
 function buildMockShifts(staff: Staff[]): Shift[] {
   const weekStart = getStartOfWeek();
   const creatorId = staff[0]?.id ?? "staff_001";
-  const morningAssignments = [
-    ["staff_002", "staff_003"],
-    ["staff_002", "staff_004"],
-    ["staff_007", "staff_005"],
-    ["staff_007", "staff_006"],
-    ["staff_002", "staff_010"],
-    ["staff_007", "staff_011"],
-    ["staff_002", "staff_012"],
-  ];
-  const eveningAssignments = [
-    ["staff_008", "staff_009"],
-    ["staff_008", "staff_010"],
-    ["staff_009", "staff_011"],
-    ["staff_008", "staff_012"],
-    ["staff_009", "staff_003"],
-    ["staff_008", "staff_004"],
-    ["staff_009", "staff_005"],
-  ];
+  const cnaIds = staff
+    .filter((staffMember) =>
+      (staffMember.department ?? "").includes("CNA (Certified Nursing Assistant)")
+    )
+    .map((staffMember) => staffMember.id);
+  const medAidIds = staff
+    .filter((staffMember) => (staffMember.department ?? "") === "Med-Aid")
+    .map((staffMember) => staffMember.id);
+  const lvnIds = staff
+    .filter((staffMember) =>
+      (staffMember.department ?? "").includes("LVN (Licensed Vocational Nurse)")
+    )
+    .map((staffMember) => staffMember.id);
+  const rnIds = staff
+    .filter((staffMember) =>
+      (staffMember.department ?? "").includes("RN (Registered Nurse)")
+    )
+    .map((staffMember) => staffMember.id);
 
   const shifts: Shift[] = [];
 
@@ -222,15 +179,18 @@ function buildMockShifts(staff: Staff[]): Shift[] {
 
     shifts.push({
       id: `shift_${dayCode}_am`,
-      title: "Morning Coverage",
-      location: "Main Office",
-      department: "Operations",
+      title: "Day Shift Coverage",
+      location: "North Wing",
+      department: "Nursing",
       startTime: toIsoAt(date, 8),
       endTime: toIsoAt(date, 16),
       requiredStaffCount: 2,
-      assignedStaffIds: morningAssignments[index],
+      assignedStaffIds: [
+        cnaIds[index % cnaIds.length],
+        lvnIds[index % lvnIds.length],
+      ],
       status: "assigned",
-      notes: "Standard weekday opening shift.",
+      notes: "Primary care coverage and morning vitals round.",
       createdBy: creatorId,
       createdAt: now,
       updatedAt: now,
@@ -238,15 +198,18 @@ function buildMockShifts(staff: Staff[]): Shift[] {
 
     shifts.push({
       id: `shift_${dayCode}_pm`,
-      title: "Evening Coverage",
-      location: "Main Office",
-      department: "Operations",
+      title: "Evening Med Pass",
+      location: "South Wing",
+      department: "Nursing",
       startTime: toIsoAt(date, 16),
       endTime: toIsoAt(date, 22),
       requiredStaffCount: 2,
-      assignedStaffIds: eveningAssignments[index],
+      assignedStaffIds: [
+        medAidIds[index % medAidIds.length],
+        rnIds[index % rnIds.length],
+      ],
       status: "assigned",
-      notes: "Standard evening support shift.",
+      notes: "Medication administration and evening handoff.",
       createdBy: creatorId,
       createdAt: now,
       updatedAt: now,
@@ -258,14 +221,21 @@ function buildMockShifts(staff: Staff[]): Shift[] {
 
 export async function seedMockFirestore(coordinatorEmail: string) {
   const firestore = db;
+  const bootstrapCoordinatorEmail = "maya.patel@shiftly.dev";
 
   if (!firestore) {
     throw new Error("Firebase setup is incomplete.");
   }
 
   const coordinatorStaff = await getCoordinatorStaffByEmail(coordinatorEmail);
+  const anyStaffSnapshot = await getDocs(
+    query(collection(firestore, "staff"), limit(1))
+  );
+  const isBootstrapSeedAllowed =
+    anyStaffSnapshot.empty &&
+    coordinatorEmail.toLowerCase() === bootstrapCoordinatorEmail;
 
-  if (!coordinatorStaff) {
+  if (!coordinatorStaff && !isBootstrapSeedAllowed) {
     throw new Error("Only an active coordinator can seed Firestore.");
   }
 
