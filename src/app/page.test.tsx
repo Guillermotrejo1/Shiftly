@@ -111,6 +111,69 @@ const mockShiftRecords = [
   },
 ];
 
+type MockFirestoreConstraint = {
+  type?: string;
+  field?: string;
+  operator?: string;
+  value?: string | number;
+};
+
+type MockFirestoreRef = {
+  name?: string;
+  collectionRef?: { name?: string };
+  constraints?: MockFirestoreConstraint[];
+};
+
+function mockToSnapshotDocs<T extends { id: string }>(records: T[]) {
+  return records.map((record) => ({
+    id: record.id,
+    data: () => record,
+  }));
+}
+
+function mockGetCollectionName(ref: MockFirestoreRef) {
+  return ref.collectionRef?.name ?? ref.name;
+}
+
+function mockGetWhereConstraintValue(
+  constraints: MockFirestoreConstraint[],
+  field: string
+) {
+  return constraints.find(
+    (constraint) => constraint.type === "where" && constraint.field === field
+  )?.value;
+}
+
+async function mockFirestoreGetDocs(ref: MockFirestoreRef) {
+  const collectionName = mockGetCollectionName(ref);
+  const constraints = ref.constraints ?? [];
+
+  if (collectionName === "staff") {
+    const emailValue = mockGetWhereConstraintValue(constraints, "email");
+    const records =
+      typeof emailValue === "string"
+        ? mockStaffRecords.filter((staff) => staff.email === emailValue)
+        : mockStaffRecords;
+
+    return {
+      empty: records.length === 0,
+      docs: mockToSnapshotDocs(records),
+    };
+  }
+
+  if (collectionName === "shifts") {
+    return {
+      empty: mockShiftRecords.length === 0,
+      docs: mockToSnapshotDocs(mockShiftRecords),
+    };
+  }
+
+  return {
+    empty: true,
+    docs: [],
+  };
+}
+
 const mockQueryClient = {
   removeQueries: jest.fn(),
   setQueryData: jest.fn(),
@@ -147,127 +210,28 @@ jest.mock("@tanstack/react-query", () => ({
 
 jest.mock("firebase/firestore", () => ({
   collection: jest.fn((db, name) => ({ db, name })),
+  where: jest.fn((field, operator, value) => ({
+    type: "where",
+    field,
+    operator,
+    value,
+  })),
+  limit: jest.fn((value) => ({ type: "limit", value })),
+  query: jest.fn((collectionRef, ...constraints) => ({
+    collectionRef,
+    constraints,
+  })),
   onSnapshot: jest.fn((collectionRef, next) => {
     next({
-      docs: [],
+      docs:
+        collectionRef?.name === "shifts"
+          ? mockToSnapshotDocs(mockShiftRecords)
+          : [],
     });
 
     return jest.fn();
   }),
-  getDocs: jest
-    .fn()
-    .mockResolvedValueOnce({
-      docs: [
-        {
-          id: "staff_001",
-          data: () => ({
-            id: "staff_001",
-            firstName: "Maya",
-            lastName: "Patel",
-            email: "maya.patel@shiftly.dev",
-            phoneNumber: "555-0101",
-            role: "coordinator",
-            department: "Operations",
-            skills: ["Scheduling", "Escalations"],
-            isActive: true,
-            maxWeeklyHours: 40,
-            createdAt: "2026-07-12T00:00:00.000Z",
-            updatedAt: "2026-07-12T00:00:00.000Z",
-          }),
-        },
-        {
-          id: "staff_002",
-          data: () => ({
-            id: "staff_002",
-            firstName: "Jordan",
-            lastName: "Lee",
-            email: "jordan.lee@shiftly.dev",
-            phoneNumber: "555-0102",
-            role: "supervisor",
-            department: "Operations",
-            skills: ["Check-In", "Training"],
-            isActive: false,
-            maxWeeklyHours: 38,
-            createdAt: "2026-07-12T00:00:00.000Z",
-            updatedAt: "2026-07-12T00:00:00.000Z",
-          }),
-        },
-        {
-          id: "staff_003",
-          data: () => ({
-            id: "staff_003",
-            firstName: "Avery",
-            lastName: "Nguyen",
-            email: "avery.nguyen@shiftly.dev",
-            phoneNumber: "555-0103",
-            role: "employee",
-            department: "Front Desk",
-            skills: ["Check-In", "Customer Support"],
-            isActive: true,
-            maxWeeklyHours: 32,
-            createdAt: "2026-07-12T00:00:00.000Z",
-            updatedAt: "2026-07-12T00:00:00.000Z",
-          }),
-        },
-        {
-          id: "staff_004",
-          data: () => ({
-            id: "staff_004",
-            firstName: "Chloe",
-            lastName: "Johnson",
-            email: "chloe.johnson@shiftly.dev",
-            phoneNumber: "555-0105",
-            role: "employee",
-            department: "Support",
-            skills: ["Customer Support", "Phones"],
-            isActive: true,
-            maxWeeklyHours: 25,
-            createdAt: "2026-07-12T00:00:00.000Z",
-            updatedAt: "2026-07-12T00:00:00.000Z",
-          }),
-        },
-      ],
-    })
-    .mockResolvedValueOnce({
-      docs: [
-        {
-          id: "shift_001",
-          data: () => ({
-            id: "shift_001",
-            title: "Morning Coverage",
-            location: "Main Office",
-            department: "Operations",
-            startTime: "2026-07-12T08:00:00.000Z",
-            endTime: "2026-07-12T16:00:00.000Z",
-            requiredStaffCount: 2,
-            assignedStaffIds: ["staff_001", "staff_002"],
-            status: "assigned",
-            notes: "Standard weekday opening shift.",
-            createdBy: "staff_001",
-            createdAt: "2026-07-12T00:00:00.000Z",
-            updatedAt: "2026-07-12T00:00:00.000Z",
-          }),
-        },
-        {
-          id: "shift_002",
-          data: () => ({
-            id: "shift_002",
-            title: "Evening Coverage",
-            location: "Main Office",
-            department: "Operations",
-            startTime: "2026-07-11T16:00:00.000Z",
-            endTime: "2026-07-11T22:00:00.000Z",
-            requiredStaffCount: 2,
-            assignedStaffIds: ["staff_003"],
-            status: "assigned",
-            notes: "Standard evening support shift.",
-            createdBy: "staff_001",
-            createdAt: "2026-07-12T00:00:00.000Z",
-            updatedAt: "2026-07-12T00:00:00.000Z",
-          }),
-        },
-      ],
-    }),
+  getDocs: jest.fn(mockFirestoreGetDocs),
 }));
 
 jest.mock("@/lib/firebase", () => ({
