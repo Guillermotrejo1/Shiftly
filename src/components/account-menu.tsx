@@ -44,7 +44,7 @@ export default function AccountMenu({
 	}, [isOpen]);
 
 	return (
-		<div className="absolute right-4 top-4 z-90" ref={menuRef}>
+		<div className="absolute right-4 top-4 z-90 cursor-pointer" ref={menuRef}>
 			<button
 				type="button"
 				aria-haspopup="menu"
